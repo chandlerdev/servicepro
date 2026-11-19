@@ -6,7 +6,11 @@
 -- Run (pick the admin id and, optionally, the technician login email):
 --   (echo "SET @owner := 14; SET @review_login := 'tech@example.com';"; cat sample-data.sql) | mysql -u admin -p servproware
 
-SET @owner := COALESCE(@owner, (SELECT id FROM users WHERE role = 'ADMIN' AND deleted_at IS NULL ORDER BY id LIMIT 1));
+SET @owner := COALESCE(@owner,
+  (SELECT t.owner_id FROM users u JOIN technicians t ON t.id = u.technician_id
+    WHERE u.role = 'TECHNICIAN' AND u.email COLLATE utf8mb4_general_ci = @review_login COLLATE utf8mb4_general_ci LIMIT 1),
+  (SELECT id FROM users WHERE role = 'ADMIN' AND deleted_at IS NULL ORDER BY id LIMIT 1));
+-- With @review_login set, the data goes to the admin that technician belongs to (no need to pass @owner).
 -- Several admins? Set @owner first (see the run command at the top); otherwise the first admin is used.
 SELECT @owner AS owner_admin_id, (SELECT email FROM users WHERE id = @owner) AS owner_email;
 
