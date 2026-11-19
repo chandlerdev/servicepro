@@ -3,10 +3,11 @@
 -- Covers 10 days: 4 days back, today, and 5 days ahead (relative to the MySQL server date).
 -- Everything is tagged (emails @sample.test, "Sample ..." names) so sample-data-remove.sql can remove it.
 --
--- Run:  mysql -u admin -p servproware < deploy/sample-data.sql
+-- Run (pick the admin id and, optionally, the technician login email):
+--   mysql -u admin -p servproware -e "SET @owner := 14; SET @review_login := 'tech@example.com'; source sample-data.sql"
 
-SET @owner := (SELECT id FROM users WHERE role = 'ADMIN' AND deleted_at IS NULL ORDER BY id LIMIT 1);
--- Several admins? Replace the line above with:  SET @owner := <that admin's users.id>;
+SET @owner := COALESCE(@owner, (SELECT id FROM users WHERE role = 'ADMIN' AND deleted_at IS NULL ORDER BY id LIMIT 1));
+-- Several admins? Set @owner first (see the run command at the top); otherwise the first admin is used.
 SELECT @owner AS owner_admin_id, (SELECT email FROM users WHERE id = @owner) AS owner_email;
 
 START TRANSACTION;
@@ -64,8 +65,8 @@ SELECT r.id, t.id FROM service_routes r JOIN technicians t ON t.owner_id = r.own
 WHERE r.owner_id = @owner AND r.name = 'Sample Route B' AND t.email = 'jordan.tech@sample.test';
 
 -- OPTIONAL: let an existing technician LOGIN (e.g. the App Store review account) see this data.
--- Set the email of that technician's login below, or leave NULL to use the first technician login of this admin.
-SET @review_login := NULL;
+-- Set @review_login (see the run command at the top), or leave it unset to use the first technician login of this admin.
+SET @review_login := @review_login;  -- stays NULL when not set
 INSERT IGNORE INTO route_technicians (route_id, technician_id)
 SELECT r.id, u.technician_id
 FROM service_routes r

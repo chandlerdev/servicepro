@@ -1,6 +1,6 @@
 -- Removes ONLY the sample data added by sample-data.sql (tagged rows). Other data is untouched.
-SET @owner := (SELECT id FROM users WHERE role = 'ADMIN' AND deleted_at IS NULL ORDER BY id LIMIT 1);
--- Several admins? Use the same owner id you used in sample-data.sql:  SET @owner := <id>;
+SET @owner := COALESCE(@owner, (SELECT id FROM users WHERE role = 'ADMIN' AND deleted_at IS NULL ORDER BY id LIMIT 1));
+-- Several admins? Use the same owner id as for sample-data.sql:  mysql ... -e "SET @owner := 14; source sample-data-remove.sql"
 
 START TRANSACTION;
 DELETE n FROM notifications n JOIN customers c ON c.id = n.customer_id WHERE c.owner_id = @owner AND c.email LIKE '%@sample.test';
