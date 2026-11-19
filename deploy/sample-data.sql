@@ -4,7 +4,7 @@
 -- Everything is tagged (emails @sample.test, "Sample ..." names) so sample-data-remove.sql can remove it.
 --
 -- Run (pick the admin id and, optionally, the technician login email):
---   mysql -u admin -p servproware -e "SET @owner := 14; SET @review_login := 'tech@example.com'; source sample-data.sql"
+--   (echo "SET @owner := 14; SET @review_login := 'tech@example.com';"; cat sample-data.sql) | mysql -u admin -p servproware
 
 SET @owner := COALESCE(@owner, (SELECT id FROM users WHERE role = 'ADMIN' AND deleted_at IS NULL ORDER BY id LIMIT 1));
 -- Several admins? Set @owner first (see the run command at the top); otherwise the first admin is used.
@@ -75,7 +75,7 @@ JOIN technicians t ON t.id = u.technician_id AND t.owner_id = @owner
 WHERE r.owner_id = @owner AND r.name IN ('Sample Route A', 'Sample Route B')
   AND u.id = (SELECT id FROM (SELECT u2.id FROM users u2 JOIN technicians t2 ON t2.id = u2.technician_id
               WHERE u2.role = 'TECHNICIAN' AND t2.owner_id = @owner
-                AND (@review_login IS NULL OR u2.email = @review_login)
+                AND (@review_login IS NULL OR u2.email COLLATE utf8mb4_general_ci = @review_login COLLATE utf8mb4_general_ci)
               ORDER BY u2.id LIMIT 1) pick);
 
 -- Customers
