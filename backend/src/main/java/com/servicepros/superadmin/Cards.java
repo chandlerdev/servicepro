@@ -18,7 +18,7 @@ final class Cards {
     /** Validates the number (length + Luhn checksum) and returns its brand and last 4 digits. */
     static MaskedCard mask(String number) {
         String d = number == null ? "" : number.replaceAll("[\\s-]", "");
-        if (!d.matches("\\d{13,19}") || !luhn(d)) {
+        if (!d.matches("\\d{15,16}") || !luhn(d)) {
             throw field("cardNumber", "Enter a valid card number");
         }
         String brand = brand(d);
@@ -46,13 +46,8 @@ final class Cards {
 
     /** Valid lengths per brand. Keep in sync with cardLengths() in admin/src/app/super/page.tsx. */
     static int[] lengths(String brand) {
-        return switch (brand) {
-            case "Amex" -> new int[]{15};
-            case "Mastercard" -> new int[]{16};
-            case "Visa" -> new int[]{13, 16, 19};
-            case "Diners" -> new int[]{14, 16, 19};
-            default -> new int[]{16, 17, 18, 19};
-        };
+        // Amex is 15 digits; every other card is exactly 16.
+        return "Amex".equals(brand) ? new int[]{15} : new int[]{16};
     }
 
     private static String describe(int[] lengths) {

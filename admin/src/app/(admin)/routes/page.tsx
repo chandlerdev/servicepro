@@ -4,30 +4,27 @@ import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
   RouteModal,
-  TechnicianModal,
   VehicleModal,
 } from "@/components/masters/RouteMasterModals";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type DataColumn } from "@/components/ui/DataTable";
-import { Badge } from "@/components/ui/StatusBadge";
+import { Input } from "@/components/ui/FormField";
 import { useApi } from "@/hooks/useApi";
 import { ApiError, handleApiError } from "@/lib/api";
 import { formatTime } from "@/lib/format";
 import { citiesApi, routesApi, techniciansApi, vehiclesApi } from "@/lib/services";
-import type { Route, Technician, Vehicle } from "@/types/api";
+import type { Route, Vehicle } from "@/types/api";
 
 type Editing =
   | { kind: "route"; item: Route | null }
   | { kind: "vehicle"; item: Vehicle | null }
-  | { kind: "tech"; item: Technician | null }
   | null;
 
 type Deleting =
   | { kind: "route"; item: Route }
   | { kind: "vehicle"; item: Vehicle }
-  | { kind: "tech"; item: Technician }
   | null;
 
 export default function RoutesPage() {
@@ -37,6 +34,26 @@ export default function RoutesPage() {
   const cities = useApi(() => citiesApi.list(), []);
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<Deleting>(null);
+  const [routeQ, setRouteQ] = useState("");
+  const [vehicleQ, setVehicleQ] = useState("");
+
+  const routeRows = useMemo(() => {
+    const s = routeQ.trim().toLowerCase();
+    if (!s) return routes.data;
+    return (routes.data ?? []).filter((r) =>
+      [r.name, r.vehicleName, r.vehiclePlate, r.areaDescription, r.city, ...r.technicians.map((t) => t.name)].some((v) =>
+        (v ?? "").toLowerCase().includes(s),
+      ),
+    );
+  }, [routes.data, routeQ]);
+
+  const vehicleRows = useMemo(() => {
+    const s = vehicleQ.trim().toLowerCase();
+    if (!s) return vehicles.data;
+    return (vehicles.data ?? []).filter((v) =>
+      [v.name, v.plate, v.capacity].some((x) => (x ?? "").toLowerCase().includes(s)),
+    );
+  }, [vehicles.data, vehicleQ]);
 
   const routeCols = useMemo<DataColumn<Route>[]>(
     () => [
@@ -130,51 +147,6 @@ export default function RoutesPage() {
     [],
   );
 
-  const techCols = useMemo<DataColumn<Technician>[]>(
-    () => [
-      {
-        id: "name",
-        header: "Name",
-        cell: ({ row }) => (
-          <>
-            <b>{row.original.name}</b>
-            <div className="text-xs text-muted">{row.original.email}</div>
-          </>
-        ),
-      },
-      { id: "phone", header: "Phone", cell: ({ row }) => <span className="whitespace-nowrap">{row.original.phone}</span> },
-      { id: "skills", header: "Skills", cell: ({ row }) => row.original.skills },
-      {
-        id: "app",
-        header: "App login",
-        cell: ({ row }) =>
-          row.original.hasLogin ? (
-            <Badge tone="green">✓ Enabled</Badge>
-          ) : (
-            <Badge tone="grey" title="Edit the resource and set a password">
-              None — set a password
-            </Badge>
-          ),
-      },
-      {
-        id: "actions",
-        header: "Actions",
-        meta: { className: "text-right whitespace-nowrap" },
-        cell: ({ row }) => (
-          <div className="inline-flex gap-1">
-            <Button variant="secondary" size="sm" onClick={() => setEditing({ kind: "tech", item: row.original })}>
-              Edit
-            </Button>
-            <Button variant="danger" size="sm" onClick={() => setDeleting({ kind: "tech", item: row.original })}>
-              Del
-            </Button>
-          </div>
-        ),
-      },
-    ],
-    [],
-  );
-
   const reloadAll = () => {
     routes.reload({ silent: true });
     vehicles.reload({ silent: true });
@@ -186,7 +158,6 @@ export default function RoutesPage() {
     try {
       if (deleting.kind === "route") await routesApi.remove(deleting.item.id);
       if (deleting.kind === "vehicle") await vehiclesApi.remove(deleting.item.id);
-      if (deleting.kind === "tech") await techniciansApi.remove(deleting.item.id);
       toast.success(`${deleting.item.name} deleted`);
       setDeleting(null);
       reloadAll();
@@ -202,57 +173,53 @@ export default function RoutesPage() {
 
   return (
     <>
-      <Card
-        title="🚚 Routes"
-        actions={<Button onClick={() => setEditing({ kind: "route", item: null })}>＋ New Route</Button>}
-      >
-        <DataTable
-          columns={routeCols}
-          data={routes.data}
-          loading={routes.loading}
-          error={routes.error}
-          onRetry={() => routes.reload()}
-          emptyText="No routes yet."
-        />
-      </Card>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card
+          title="🚚 Routes"
+          actions={<Button onClick={() => setEditing({ kind: "route", item: null })}>＋ New Route</Button>}
+        >
+          <div className="mb-3">
+            <Input
+              className="w-full max-w-[260px]"
+              placeholder="Search routes…"
+              value={routeQ}
+              onChange={(e) => setRouteQ(e.target.value)}
+            />
+          </div>
+          <DataTable
+            columns={routeCols}
+            data={routeRows}
+            loading={routes.loading}
+            error={routes.error}
+            onRetry={() => routes.reload()}
+            emptyText={routeQ.trim() ? "No routes match your search." : "No routes yet."}
+          />
+        </Card>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card
           title="🚐 Vehicles"
           actions={
-            <Button variant="secondary" size="sm" onClick={() => setEditing({ kind: "vehicle", item: null })}>
-              ＋ Add
-            </Button>
+            <Button onClick={() => setEditing({ kind: "vehicle", item: null })}>＋ Add Vehicle</Button>
           }
         >
+          <div className="mb-3">
+            <Input
+              className="w-full max-w-[260px]"
+              placeholder="Search vehicles…"
+              value={vehicleQ}
+              onChange={(e) => setVehicleQ(e.target.value)}
+            />
+          </div>
           <DataTable
             columns={vehicleCols}
-            data={vehicles.data}
+            data={vehicleRows}
             loading={vehicles.loading}
             error={vehicles.error}
             onRetry={() => vehicles.reload()}
-            emptyText="No vehicles yet."
-          />
-        </Card>
-        <Card
-          title="👷 Resources / Technicians"
-          actions={
-            <Button variant="secondary" size="sm" onClick={() => setEditing({ kind: "tech", item: null })}>
-              ＋ Add
-            </Button>
-          }
-        >
-          <DataTable
-            columns={techCols}
-            data={techs.data}
-            loading={techs.loading}
-            error={techs.error}
-            onRetry={() => techs.reload()}
-            emptyText="No technicians yet."
+            emptyText={vehicleQ.trim() ? "No vehicles match your search." : "No vehicles yet."}
           />
         </Card>
       </div>
-
       {editing?.kind === "route" && (
         <RouteModal
           route={editing.item}
@@ -267,14 +234,11 @@ export default function RoutesPage() {
       {editing?.kind === "vehicle" && (
         <VehicleModal vehicle={editing.item} onClose={() => setEditing(null)} onSaved={reloadAll} />
       )}
-      {editing?.kind === "tech" && (
-        <TechnicianModal technician={editing.item} onClose={() => setEditing(null)} onSaved={reloadAll} />
-      )}
 
       <ConfirmDialog
         open={!!deleting}
         title={
-          deleting?.kind === "route" ? "Delete route" : deleting?.kind === "vehicle" ? "Delete vehicle" : "Delete resource"
+          deleting?.kind === "route" ? "Delete route" : "Delete vehicle"
         }
         message={
           deleting && (
@@ -282,9 +246,6 @@ export default function RoutesPage() {
               <p>
                 Delete <b>{deleting.item.name}</b>?
               </p>
-              {deleting.kind === "tech" && (
-                <p className="mt-2 text-xs text-muted">They will be removed from any routes they are assigned to.</p>
-              )}
               {deleting.kind === "route" && (
                 <p className="mt-2 text-xs text-danger">
                   Routes with open appointments can&apos;t be deleted — reassign them first.

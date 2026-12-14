@@ -16,18 +16,8 @@ export function cardBrand(d: string): string {
 }
 
 export function cardLengths(brand: string): number[] {
-  switch (brand) {
-    case "Amex":
-      return [15];
-    case "Mastercard":
-      return [16];
-    case "Visa":
-      return [13, 16, 19];
-    case "Diners":
-      return [14, 16, 19];
-    default:
-      return [16, 17, 18, 19];
-  }
+  // Amex is 15 digits; every other card is exactly 16.
+  return brand === "Amex" ? [15] : [16];
 }
 
 /** Digits only, capped at the brand's longest number; Amex shown 4-6-5, others in groups of 4. */
